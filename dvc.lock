@@ -85,12 +85,12 @@ stages:
       size: 1114
     - path: src/models/model_evaluation.py
       hash: md5
-      md5: e2f726152eb2a3a97f915a9b0e95f957
-      size: 5275
+      md5: a5f2497c14d6486682eb384ac4d8feb0
+      size: 5897
     outs:
     - path: reports/experiment_info.json
       hash: md5
-      md5: d443991b2d23af9f97ffc5804fd8eb53
+      md5: bc6b8cf20e7ee051a321217ec3f0701c
       size: 82
     - path: reports/metrics.json
       hash: md5
@@ -101,7 +101,7 @@ stages:
     deps:
     - path: reports/experiment_info.json
       hash: md5
-      md5: d443991b2d23af9f97ffc5804fd8eb53
+      md5: bc6b8cf20e7ee051a321217ec3f0701c
       size: 82
     - path: src/models/register_model.py
       hash: md5

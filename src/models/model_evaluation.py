@@ -11,24 +11,39 @@ import os
 from src.logger import logging
 from dotenv import load_dotenv  # 1. Added import
 
-# Load environment variables from .env
-load_dotenv() # 2. Initialize dotenv
+# --- Replacement Starts Here ---
+# Load environment variables (from .env locally or Secrets in GitHub)
+load_dotenv()
 
-# Below code block is for setup using .env values
-# -------------------------------------------------------------------------------------
-# 1. Initialize DagsHub (This will open a browser window for login if not authenticated)
-dagshub.init(
-    repo_owner=os.getenv("DAGSHUB_USERNAME"), 
-    repo_name=os.getenv("DAGSHUB_REPO_NAME"), 
-    mlflow=True
-)
-
-# 2. Set up MLflow tracking URI dynamically
-dagshub_url = "https://dagshub.com"
+# Setup variables from system environment
 repo_owner = os.getenv("DAGSHUB_USERNAME")
 repo_name = os.getenv("DAGSHUB_REPO_NAME")
+dagshub_token = os.getenv("DAGSHUB_TOKEN")
 
-mlflow.set_tracking_uri(f'{dagshub_url}/{repo_owner}/{repo_name}.mlflow')
+# Initialize DagsHub with explicit credentials to prevent AttributeError
+if repo_owner and repo_name:
+    # 1. Set environment variables for MLflow basic authentication
+    # This is critical for GitHub Actions/CI environments
+    os.environ["MLFLOW_TRACKING_USERNAME"] = repo_owner
+    os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token if dagshub_token else ""
+    
+    # 2. Also set the specialized DagsHub token for the client library
+    if dagshub_token:
+        os.environ["DAGSHUB_USER_TOKEN"] = dagshub_token
+
+    # 3. Initialize DagsHub Tracking
+    dagshub.init(
+        repo_owner=repo_owner, 
+        repo_name=repo_name, 
+        mlflow=True
+    )
+    
+    # 4. Explicitly set the MLflow tracking URI
+    mlflow.set_tracking_uri(f'https://dagshub.com/{repo_owner}/{repo_name}.mlflow')
+else:
+    logging.error("Missing DAGSHUB_USERNAME or DAGSHUB_REPO_NAME environment variables.")
+    raise AttributeError("Both repo_owner and repo_name should be set")
+# --- Replacement Ends Here ---
 # -------------------------------------------------------------------------------------
 # -------------------------------------------------------------------------------------
 

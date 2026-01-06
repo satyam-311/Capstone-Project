@@ -61,4 +61,5 @@ jobs:
           DAGSHUB_USERNAME: ${{ secrets.DAGSHUB_USERNAME }}
           DAGSHUB_REPO_NAME: ${{ secrets.DAGSHUB_REPO_NAME }}
           DAGSHUB_TOKEN: ${{ secrets.DAGSHUB_TOKEN }}
+          PYTHONPATH: ./flask_app  # <--- must to add
         run: python -m unittest tests/test_flask_app.py

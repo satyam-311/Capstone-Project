@@ -1,10 +1,15 @@
 import unittest
 import os
+import sys
 import dagshub
 from dotenv import load_dotenv
 
+# --- CRITICAL PATH FIX ---
+# Python ko batao ki 'flask_app' folder ke andar app.py chhupa hai
+# Hum root directory ko path mein add kar rahe hain
+sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'flask_app'))
+
 # --- AUTH SETUP FOR TESTS ---
-# Ye zaroori hai kyunki jab 'app' import hoga, toh wo DagsHub se model mangega
 load_dotenv()
 
 repo_owner = os.getenv("DAGSHUB_USERNAME")
@@ -12,18 +17,18 @@ repo_name = os.getenv("DAGSHUB_REPO_NAME")
 dagshub_token = os.getenv("DAGSHUB_TOKEN")
 
 if repo_owner and repo_name and dagshub_token:
-    # Set credentials for the imported app to use
+    # Set credentials taaki imported app DagsHub se connect kar sake
     os.environ["MLFLOW_TRACKING_USERNAME"] = repo_owner
     os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token
     os.environ["DAGSHUB_USER_TOKEN"] = dagshub_token
     
-    # Non-interactive login for CI/CD
+    # Non-interactive login for GitHub Actions
     from dagshub.auth import add_app_token
     add_app_token(dagshub_token)
     
     dagshub.init(repo_owner=repo_owner, repo_name=repo_name, mlflow=True)
 
-# Ab app ko import karein
+# AB APP KO IMPORT KAREIN (Path fix ke baad ye error nahi dega)
 from app import app 
 
 class FlaskAppTests(unittest.TestCase):
@@ -42,14 +47,13 @@ class FlaskAppTests(unittest.TestCase):
 
     def test_predict_page(self):
         """Test if prediction works."""
-        # Note: 'text' wahi name hona chahiye jo aapke index.html ke form mein hai
+        # 'text' field wahi hona chahiye jo aapke index.html mein hai
         response = self.client.post('/predict', data=dict(text="I love this!"))
         self.assertEqual(response.status_code, 200)
-        # Check if output contains expected sentiment labels
-        self.assertTrue(
-            b'Positive' in response.data or b'Negative' in response.data or b'1' in response.data or b'0' in response.data,
-            "Response should contain sentiment result"
-        )
+        
+        # Check if output contains sentiment labels
+        sentiment_found = any(word in response.data for word in [b'Positive', b'Negative', b'1', b'0'])
+        self.assertTrue(sentiment_found, "Response should contain sentiment result")
 
 if __name__ == '__main__':
     unittest.main()

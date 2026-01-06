@@ -214,13 +214,9 @@ local_s3/
 # --- Machine Learning Project Specifics ---
 
 # Ignore ONLY data sub-folders to keep .py scripts visible
-# data/
+data/
 
-# Ignore trained models in any directory
-# **/models/*.pkl
-# **/models/*.h5
-# **/models/*.onnx
-
+models/
 # Ignore local evaluation reports and logs
 reports/
 logs/

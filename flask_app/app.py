@@ -91,7 +91,11 @@ except Exception as e:
     model_uri = f"models:/{model_name}/latest"
     model = mlflow.pyfunc.load_model(model_uri)
 
-vectorizer = pickle.load(open('../models/vectorizer.pkl', 'rb'))
+# updated code
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+vectorizer_path = os.path.join(BASE_DIR, '..', 'models', 'vectorizer.pkl')
+
+vectorizer = pickle.load(open(vectorizer_path, 'rb'))
 
 @app.route("/")
 def home():

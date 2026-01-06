@@ -9,45 +9,33 @@ import mlflow.sklearn
 import dagshub
 import os
 from src.logger import logging
-from dotenv import load_dotenv  # 1. Added import
+from dotenv import load_dotenv
 
 # --- Replacement Starts Here ---
-# Load environment variables (from .env locally or Secrets in GitHub)
 load_dotenv()
 
-# Setup variables from system environment
 repo_owner = os.getenv("DAGSHUB_USERNAME")
 repo_name = os.getenv("DAGSHUB_REPO_NAME")
 dagshub_token = os.getenv("DAGSHUB_TOKEN")
 
-# Initialize DagsHub with explicit credentials to prevent AttributeError
 if repo_owner and repo_name:
-    # 1. Set environment variables for MLflow basic authentication
-    # This is critical for GitHub Actions/CI environments
     os.environ["MLFLOW_TRACKING_USERNAME"] = repo_owner
     os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token if dagshub_token else ""
     
-    # 2. Also set the specialized DagsHub token for the client library
     if dagshub_token:
         os.environ["DAGSHUB_USER_TOKEN"] = dagshub_token
 
-    # 3. Initialize DagsHub Tracking
     dagshub.init(
         repo_owner=repo_owner, 
         repo_name=repo_name, 
         mlflow=True
     )
     
-    # 4. Explicitly set the MLflow tracking URI
     mlflow.set_tracking_uri(f'https://dagshub.com/{repo_owner}/{repo_name}.mlflow')
 else:
     logging.error("Missing DAGSHUB_USERNAME or DAGSHUB_REPO_NAME environment variables.")
     raise AttributeError("Both repo_owner and repo_name should be set")
 # --- Replacement Ends Here ---
-# -------------------------------------------------------------------------------------
-# -------------------------------------------------------------------------------------
-
-# ... rest of your functions (load_model, load_data, evaluate_model, etc.) remain exactly the same ...
 
 def load_model(file_path: str):
     """Load the trained model from a file."""
@@ -56,11 +44,8 @@ def load_model(file_path: str):
             model = pickle.load(file)
         logging.info('Model loaded from %s', file_path)
         return model
-    except FileNotFoundError:
-        logging.error('File not found: %s', file_path)
-        raise
     except Exception as e:
-        logging.error('Unexpected error occurred while loading the model: %s', e)
+        logging.error('Error loading model: %s', e)
         raise
 
 def load_data(file_path: str) -> pd.DataFrame:
@@ -69,61 +54,60 @@ def load_data(file_path: str) -> pd.DataFrame:
         df = pd.read_csv(file_path)
         logging.info('Data loaded from %s', file_path)
         return df
-    except pd.errors.ParserError as e:
-        logging.error('Failed to parse the CSV file: %s', e)
-        raise
     except Exception as e:
-        logging.error('Unexpected error occurred while loading the data: %s', e)
+        logging.error('Error loading data: %s', e)
         raise
 
 def evaluate_model(clf, X_test: np.ndarray, y_test: np.ndarray) -> dict:
-    """Evaluate the model and return the evaluation metrics."""
+    """Evaluate the model."""
     try:
         y_pred = clf.predict(X_test)
         y_pred_proba = clf.predict_proba(X_test)[:, 1]
 
-        accuracy = accuracy_score(y_test, y_pred)
-        precision = precision_score(y_test, y_pred)
-        recall = recall_score(y_test, y_pred)
-        auc = roc_auc_score(y_test, y_pred_proba)
-
         metrics_dict = {
-            'accuracy': accuracy,
-            'precision': precision,
-            'recall': recall,
-            'auc': auc
+            'accuracy': accuracy_score(y_test, y_pred),
+            'precision': precision_score(y_test, y_pred),
+            'recall': recall_score(y_test, y_pred),
+            'auc': roc_auc_score(y_test, y_pred_proba)
         }
         logging.info('Model evaluation metrics calculated')
         return metrics_dict
     except Exception as e:
-        logging.error('Error during model evaluation: %s', e)
+        logging.error('Error during evaluation: %s', e)
         raise
 
 def save_metrics(metrics: dict, file_path: str) -> None:
-    """Save the evaluation metrics to a JSON file."""
+    """Save metrics to a JSON file."""
     try:
+        # --- CRITICAL FIX: GitHub runner ke liye reports folder banana ---
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        
         with open(file_path, 'w') as file:
             json.dump(metrics, file, indent=4)
         logging.info('Metrics saved to %s', file_path)
     except Exception as e:
-        logging.error('Error occurred while saving the metrics: %s', e)
+        logging.error('Error saving metrics: %s', e)
         raise
 
 def save_model_info(run_id: str, model_path: str, file_path: str) -> None:
-    """Save the model run ID and path to a JSON file."""
+    """Save model run info."""
     try:
+        # --- CRITICAL FIX: Ensure directory exists ---
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        
         model_info = {'run_id': run_id, 'model_path': model_path}
         with open(file_path, 'w') as file:
             json.dump(model_info, file, indent=4)
         logging.debug('Model info saved to %s', file_path)
     except Exception as e:
-        logging.error('Error occurred while saving the model info: %s', e)
+        logging.error('Error saving model info: %s', e)
         raise
 
 def main():
     mlflow.set_experiment("my-dvc-pipeline")
-    with mlflow.start_run() as run:  # Start an MLflow run
+    with mlflow.start_run() as run:
         try:
+            # Paths check karein (aapke structure ke hisaab se)
             clf = load_model('./models/model.pkl')
             test_data = load_data('./data/processed/test_bow.csv')
             
@@ -132,29 +116,22 @@ def main():
 
             metrics = evaluate_model(clf, X_test, y_test)
             
+            # Save files
             save_metrics(metrics, 'reports/metrics.json')
+            save_model_info(run.info.run_id, "model", 'reports/experiment_info.json')
             
-            # Log metrics to MLflow
+            # MLflow Logging
             for metric_name, metric_value in metrics.items():
                 mlflow.log_metric(metric_name, metric_value)
             
-            # Log model parameters to MLflow
             if hasattr(clf, 'get_params'):
-                params = clf.get_params()
-                for param_name, param_value in params.items():
-                    mlflow.log_param(param_name, param_value)
+                mlflow.log_params(clf.get_params())
             
-            # Log model to MLflow
             mlflow.sklearn.log_model(clf, "model")
-            
-            # Save model info
-            save_model_info(run.info.run_id, "model", 'reports/experiment_info.json')
-            
-            # Log the metrics file to MLflow
             mlflow.log_artifact('reports/metrics.json')
 
         except Exception as e:
-            logging.error('Failed to complete the model evaluation process: %s', e)
+            logging.error('Process failed: %s', e)
             print(f"Error: {e}")
 
 if __name__ == '__main__':

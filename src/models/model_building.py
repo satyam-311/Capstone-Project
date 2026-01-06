@@ -3,8 +3,8 @@ import pandas as pd
 import pickle
 from sklearn.linear_model import LogisticRegression
 import yaml
+import os  # Directory banane ke liye import kiya
 from src.logger import logging
-
 
 def load_data(file_path: str) -> pd.DataFrame:
     """Load data from a CSV file."""
@@ -33,6 +33,10 @@ def train_model(X_train: np.ndarray, y_train: np.ndarray) -> LogisticRegression:
 def save_model(model, file_path: str) -> None:
     """Save the trained model to a file."""
     try:
+        # --- YE LINE GITHUB ACTIONS KE LIYE CRITICAL HAI ---
+        # Agar models/ folder nahi hoga (kyunki wo git tracked nahi hai), toh ye use bana dega
+        os.makedirs(os.path.dirname(file_path), exist_ok=True) 
+        
         with open(file_path, 'wb') as file:
             pickle.dump(model, file)
         logging.info('Model saved to %s', file_path)
@@ -42,14 +46,17 @@ def save_model(model, file_path: str) -> None:
 
 def main():
     try:
-
+        # 1. Data load kiya
         train_data = load_data('./data/processed/train_bow.csv')
         X_train = train_data.iloc[:, :-1].values
         y_train = train_data.iloc[:, -1].values
 
+        # 2. Model train kiya
         clf = train_model(X_train, y_train)
         
+        # 3. Model save kiya (Yahan models folder ensure kiya jayega)
         save_model(clf, 'models/model.pkl')
+        
     except Exception as e:
         logging.error('Failed to complete the model building process: %s', e)
         print(f"Error: {e}")

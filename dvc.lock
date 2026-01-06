@@ -44,8 +44,8 @@ stages:
       nfiles: 2
     - path: src/features/feature_engineering.py
       hash: md5
-      md5: c1e9ac62f2a96b3be93c1afc49eaf5ee
-      size: 3350
+      md5: e9618be9051f87feb196a3165f59194a
+      size: 3259
     params:
       params.yaml:
         feature_engineering.max_features: 50
@@ -57,7 +57,7 @@ stages:
       nfiles: 2
     - path: models/vectorizer.pkl
       hash: md5
-      md5: afe998c587f73fbc05fa2d3738a77567
+      md5: 3709f6e8cc88d1a7d5225d9acec50316
       size: 1665
   model_building:
     cmd: python src/models/model_building.py
@@ -69,8 +69,8 @@ stages:
       nfiles: 2
     - path: src/models/model_building.py
       hash: md5
-      md5: 5ca523fc25614845c54ba109bc6ac2d8
-      size: 1802
+      md5: de1e1c05d5fab0c80339ac9345f868c5
+      size: 2217
     outs:
     - path: models/model.pkl
       hash: md5
@@ -85,12 +85,12 @@ stages:
       size: 1114
     - path: src/models/model_evaluation.py
       hash: md5
-      md5: a5f2497c14d6486682eb384ac4d8feb0
-      size: 5897
+      md5: f7027351964233348cf46b300f34beb4
+      size: 4646
     outs:
     - path: reports/experiment_info.json
       hash: md5
-      md5: bc6b8cf20e7ee051a321217ec3f0701c
+      md5: 378198579512a883dfb92cbfe824831a
       size: 82
     - path: reports/metrics.json
       hash: md5
@@ -101,7 +101,7 @@ stages:
     deps:
     - path: reports/experiment_info.json
       hash: md5
-      md5: bc6b8cf20e7ee051a321217ec3f0701c
+      md5: 378198579512a883dfb92cbfe824831a
       size: 82
     - path: src/models/register_model.py
       hash: md5

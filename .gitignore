@@ -211,3 +211,22 @@ __marimo__/
 notebooks/
 local_s3/
 .vscode/
+# --- Machine Learning Project Specifics ---
+
+# Ignore ONLY data sub-folders to keep .py scripts visible
+**/data/raw/
+**/data/processed/
+**/data/interim/
+**/data/external/
+
+# Ignore trained models in any directory
+**/models/*.pkl
+**/models/*.h5
+**/models/*.onnx
+
+# Ignore local evaluation reports and logs
+reports/
+logs/
+
+# DVC local state
+.dvc/config.local

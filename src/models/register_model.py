@@ -1,39 +1,45 @@
-# register model
-
 import json
 import mlflow
 import logging
 from src.logger import logging
 import os
 import dagshub
-from dotenv import load_dotenv  # 1. Added import
+from dotenv import load_dotenv
 
-# Load environment variables from .env
-load_dotenv() # 2. Initialize dotenv
+# 1. Initialize dotenv
+load_dotenv() 
 
 import warnings
 warnings.simplefilter("ignore", UserWarning)
 warnings.filterwarnings("ignore")
 
-# Below code block is for setup using .env values
-# -------------------------------------------------------------------------------------
-# Use dagshub.init for seamless authentication without hardcoding tokens
-dagshub.init(
-    repo_owner=os.getenv("DAGSHUB_USERNAME"), 
-    repo_name=os.getenv("DAGSHUB_REPO_NAME"), 
-    mlflow=True
-)
+# --- Replacement Starts Here ---
+repo_owner = os.getenv("DAGSHUB_USERNAME")
+repo_name = os.getenv("DAGSHUB_REPO_NAME")
+dagshub_token = os.getenv("DAGSHUB_TOKEN")
 
-dagshub_url = "https://dagshub.com"
-repo_owner = os.getenv("DAGSHUB_USERNAME") # 3. Dynamic from .env
-repo_name = os.getenv("DAGSHUB_REPO_NAME") # 4. Dynamic from .env
+if repo_owner and repo_name and dagshub_token:
+    # MLflow authentication ke liye variables set karein
+    os.environ["MLFLOW_TRACKING_USERNAME"] = repo_owner
+    os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token
+    os.environ["DAGSHUB_USER_TOKEN"] = dagshub_token
 
-# Set up MLflow tracking URI
-mlflow.set_tracking_uri(f'{dagshub_url}/{repo_owner}/{repo_name}.mlflow')
-# -------------------------------------------------------------------------------------
+    # CRITICAL: Force non-interactive mode for GitHub Actions
+    from dagshub.auth import add_app_token
+    add_app_token(dagshub_token)
 
-
-# ... rest of your functions (load_model_info, register_model) remain exactly the same ...
+    # Initialize DagsHub
+    dagshub.init(
+        repo_owner=repo_owner, 
+        repo_name=repo_name, 
+        mlflow=True
+    )
+    
+    # Tracking URI set karein
+    mlflow.set_tracking_uri(f'https://dagshub.com/{repo_owner}/{repo_name}.mlflow')
+else:
+    logging.error("Missing DAGSHUB environment variables. Model registration might fail.")
+# --- Replacement Ends Here ---
 
 def load_model_info(file_path: str) -> dict:
     """Load the model info from a JSON file."""
@@ -42,11 +48,8 @@ def load_model_info(file_path: str) -> dict:
             model_info = json.load(file)
         logging.debug('Model info loaded from %s', file_path)
         return model_info
-    except FileNotFoundError:
-        logging.error('File not found: %s', file_path)
-        raise
     except Exception as e:
-        logging.error('Unexpected error occurred while loading the model info: %s', e)
+        logging.error('Unexpected error loading model info: %s', e)
         raise
 
 def register_model(model_name: str, model_info: dict):
@@ -57,7 +60,7 @@ def register_model(model_name: str, model_info: dict):
         # Register the model
         model_version = mlflow.register_model(model_uri, model_name)
         
-        # Transition the model to "Staging" stage
+        # Transition stage
         client = mlflow.tracking.MlflowClient()
         client.transition_model_version_stage(
             name=model_name,
@@ -65,7 +68,7 @@ def register_model(model_name: str, model_info: dict):
             stage="Staging"
         )
         
-        logging.debug(f'Model {model_name} version {model_version.version} registered and transitioned to Staging.')
+        logging.debug(f'Model {model_name} version {model_version.version} registered.')
     except Exception as e:
         logging.error('Error during model registration: %s', e)
         raise

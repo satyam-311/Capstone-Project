@@ -18,13 +18,19 @@ repo_owner = os.getenv("DAGSHUB_USERNAME")
 repo_name = os.getenv("DAGSHUB_REPO_NAME")
 dagshub_token = os.getenv("DAGSHUB_TOKEN")
 
-if repo_owner and repo_name:
+if repo_owner and repo_name and dagshub_token:
+    # 1. MLflow authentication
     os.environ["MLFLOW_TRACKING_USERNAME"] = repo_owner
-    os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token if dagshub_token else ""
+    os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token
     
-    if dagshub_token:
-        os.environ["DAGSHUB_USER_TOKEN"] = dagshub_token
+    # 2. DagsHub specialized token
+    os.environ["DAGSHUB_USER_TOKEN"] = dagshub_token
+    
+    # 3. CRITICAL: Force non-interactive mode for CI/CD
+    from dagshub.auth import add_app_token
+    add_app_token(dagshub_token)
 
+    # 4. Initialize
     dagshub.init(
         repo_owner=repo_owner, 
         repo_name=repo_name, 
@@ -33,8 +39,8 @@ if repo_owner and repo_name:
     
     mlflow.set_tracking_uri(f'https://dagshub.com/{repo_owner}/{repo_name}.mlflow')
 else:
-    logging.error("Missing DAGSHUB_USERNAME or DAGSHUB_REPO_NAME environment variables.")
-    raise AttributeError("Both repo_owner and repo_name should be set")
+    # Fallback for local testing if env vars are missing
+    logging.warning("Missing Env Vars. Local auth might be required.")
 # --- Replacement Ends Here ---
 
 def load_model(file_path: str):
